@@ -5,13 +5,6 @@ import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import frc.robot.Constants.DriveConstants;
 
-/**
- * DriveTrain subsystem — open-loop differential drive.
- *
- * Directly controls two PWM VictorSP motor controllers.
- *   Right side → PWM channel 0
- *   Left  side → PWM channel 1
- */
 public class DriveTrain extends SubsystemBase {
 
     private final VictorSP rightMotor;
@@ -27,19 +20,27 @@ public class DriveTrain extends SubsystemBase {
 
     @Override
     public void periodic() {
-        SmartDashboard.putNumber("Drive/Right Output %", rightMotor.get());
-        SmartDashboard.putNumber("Drive/Left Output %",  leftMotor.get());
+        SmartDashboard.putNumber("Drive/Right %", rightMotor.get());
+        SmartDashboard.putNumber("Drive/Left %",  leftMotor.get());
     }
 
-    // ── Drive methods ────────────────────────────────────────────────────────
+    public void triggerDrive(double rightTrigger, double leftTrigger, double turn) {
+        double throttle = rightTrigger - leftTrigger;
+        turn = applyDeadband(turn);
 
-    /**
-     * Tank drive — left stick drives left side, right stick drives right side.
-     *
-     * @param rightPercent  Right-side output [-1, 1]; positive = forward
-     * @param leftPercent   Left-side output  [-1, 1]; positive = forward
-     * @param slowMode      When true, scales output by {@code SLOW_MODE_FACTOR}
-     */
+        double right = throttle - turn;
+        double left  = throttle + turn;
+
+        double maxMag = Math.max(Math.abs(right), Math.abs(left));
+        if (maxMag > 1.0) {
+            right /= maxMag;
+            left  /= maxMag;
+        }
+
+        rightMotor.set(right);
+        leftMotor.set(left);
+    }
+
     public void tankDrive(double rightPercent, double leftPercent, boolean slowMode) {
         rightPercent = applyDeadband(rightPercent);
         leftPercent  = applyDeadband(leftPercent);
@@ -53,20 +54,14 @@ public class DriveTrain extends SubsystemBase {
         leftMotor.set(leftPercent);
     }
 
-    /**
-     * Tank drive overload without slow mode (useful for commands).
-     */
     public void tankDrive(double rightPercent, double leftPercent) {
         tankDrive(rightPercent, leftPercent, false);
     }
 
-    /** Stop all drive motors. */
     public void stop() {
         rightMotor.set(0.0);
         leftMotor.set(0.0);
     }
-
-    // ── Helpers ──────────────────────────────────────────────────────────────
 
     private double applyDeadband(double value) {
         return Math.abs(value) < DriveConstants.JOYSTICK_DEADBAND ? 0.0 : value;
